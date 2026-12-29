@@ -216,7 +216,13 @@
                   </div>
                 </div>
                 <span
-                  v-if="minGroupRate(model) !== null"
+                  v-if="model.market.requests.length"
+                  class="shrink-0 rounded-full border border-primary-500/30 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
+                >
+                  {{ t('models.requestPricing') }}
+                </span>
+                <span
+                  v-else-if="minGroupRate(model) !== null"
                   class="shrink-0 rounded-full border border-primary-500/30 bg-primary-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
                 >
                   {{ t('models.rateMultiplier') }}×{{ formatRate(minGroupRate(model) || 0) }}
@@ -248,7 +254,25 @@
                 ></span>
               </div>
 
-              <div class="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-stone-200 pt-4 dark:border-stone-800 md:grid-cols-4">
+              <div v-if="model.market.requests.length" class="mt-4 flex flex-wrap items-end justify-between gap-2 border-t border-stone-200 pt-4 dark:border-stone-800">
+                <div>
+                  <p class="text-[11px] text-stone-500 dark:text-stone-400">
+                    {{ t(model.market.startingPrice?.group ? 'models.lowestGroupPrice' : 'models.lowestBasePrice') }}
+                  </p>
+                  <p class="mt-1 font-mono text-sm font-semibold">
+                    {{ formatRequestPrice(model.market.startingPrice?.amount ?? null) }}
+                    <span class="text-xs font-normal text-stone-500">{{ t('models.perRequest') }}</span>
+                  </p>
+                </div>
+                <div v-if="model.market.startingPrice" class="min-w-0 max-w-full break-words text-right text-xs text-stone-600 dark:text-stone-300">
+                  <p>{{ model.market.startingPrice.label }}</p>
+                  <p class="mt-1">
+                    {{ model.market.startingPrice.group }}
+                    <span v-if="model.market.startingPrice.rate !== null" class="font-mono">×{{ formatRate(model.market.startingPrice.rate) }}</span>
+                  </p>
+                </div>
+              </div>
+              <div v-if="model.market.showTokens" class="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-stone-200 pt-4 dark:border-stone-800 md:grid-cols-4">
                 <div v-for="item in pricingItems(model)" :key="item.key">
                   <p class="text-[11px] text-stone-500 dark:text-stone-400">{{ item.label }}</p>
                   <p class="mt-1 font-mono text-xs font-semibold text-stone-950 dark:text-stone-100">
@@ -258,10 +282,10 @@
               </div>
 
               <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                <span class="rounded-sm bg-stone-100 px-2 py-1 text-stone-700 dark:bg-stone-900 dark:text-stone-300">
+                <span v-if="model.market.showTokens" class="rounded-sm bg-stone-100 px-2 py-1 text-stone-700 dark:bg-stone-900 dark:text-stone-300">
                   {{ formatTokenLimit(getContextLimits(model).maxInputTokens, 'ctx') }}
                 </span>
-                <span class="rounded-sm bg-stone-100 px-2 py-1 text-stone-700 dark:bg-stone-900 dark:text-stone-300">
+                <span v-if="model.market.showTokens" class="rounded-sm bg-stone-100 px-2 py-1 text-stone-700 dark:bg-stone-900 dark:text-stone-300">
                   {{ formatTokenLimit(getContextLimits(model).maxOutputTokens, 'out') }}
                 </span>
                 <span class="rounded-sm bg-stone-100 px-2 py-1 text-stone-700 dark:bg-stone-900 dark:text-stone-300">
@@ -271,7 +295,7 @@
                   v-if="hasIntervalPricing(model)"
                   class="ml-auto rounded-full bg-stone-900 px-2.5 py-1 font-mono text-[11px] font-semibold text-white dark:bg-stone-100 dark:text-stone-900"
                 >
-                  {{ t('models.intervalPricingBadge') }}
+                  {{ t(model.market.requests.length ? 'models.tierPricing' : 'models.intervalPricingBadge') }}
                 </span>
               </div>
               </article>
@@ -344,7 +368,40 @@
 
             <section>
               <h3 class="drawer-heading">{{ t('models.pricing') }}</h3>
-              <div class="mt-4 grid grid-cols-2 gap-3">
+              <div v-for="(table, idx) in drawerModel.market.requests" :key="idx" class="mt-4">
+                <div class="mb-2 flex flex-wrap items-baseline justify-between gap-1 text-sm">
+                  <h4 class="font-medium">{{ t('models.requestPricing') }} <span class="text-xs text-stone-500">USD {{ t('models.perRequest') }}</span></h4>
+                  <span v-if="drawerModel.market.requests.length > 1" class="break-all text-xs text-stone-500">{{ table.channel }}</span>
+                </div>
+                <div class="overflow-x-auto rounded-md border border-stone-300 dark:border-stone-800">
+                  <table class="w-full text-right text-sm">
+                    <thead class="bg-stone-100 text-xs text-stone-600 dark:bg-stone-900 dark:text-stone-300">
+                      <tr>
+                        <th scope="col" class="whitespace-nowrap px-3 py-2 text-left font-medium">{{ t('models.requestTier') }}</th>
+                        <th scope="col" class="whitespace-nowrap px-3 py-2 font-medium">{{ t('models.basePrice') }}</th>
+                        <th v-for="group in table.groups" :key="group.id" scope="col" class="min-w-24 px-3 py-2 font-medium">
+                          <span class="block break-words [overflow-wrap:anywhere]">{{ group.name }}</span>
+                          <span v-if="group.rate !== null" class="font-mono text-primary-700 dark:text-primary-400">×{{ formatRate(group.rate) }}</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody class="bg-white/60 dark:bg-[#171410]">
+                      <tr v-for="row in table.rows" :key="row.label" class="border-t border-stone-200 dark:border-stone-800">
+                        <th scope="row" class="max-w-40 break-words px-3 py-3 text-left font-medium">{{ row.label || t('models.defaultTier') }}</th>
+                        <td class="whitespace-nowrap px-3 py-3 font-mono text-stone-600 dark:text-stone-400">{{ formatRequestPrice(row.basePrice) }}</td>
+                        <td v-for="quote in row.quotes" :key="quote.id" class="whitespace-nowrap px-3 py-3 font-mono font-semibold">
+                          {{ formatRequestPrice(quote.amount) }}
+                          <span v-if="quote.unit !== null && quote.unit !== row.basePrice" class="block text-xs font-normal text-stone-500 dark:text-stone-400">
+                            {{ t('models.basePrice') }} {{ formatRequestPrice(quote.unit) }}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p v-if="!table.groups.length" class="mt-2 text-xs text-stone-500">{{ t('models.noRelatedGroups') }}</p>
+              </div>
+              <div v-if="drawerModel.market.showTokens" class="mt-4 grid grid-cols-2 gap-3">
                 <div v-for="item in pricingItems(drawerModel)" :key="item.key" class="rounded-md border border-stone-300 bg-white/60 p-3 dark:border-stone-800 dark:bg-[#171410]">
                   <p class="text-xs text-stone-500 dark:text-stone-400">{{ item.label }}</p>
                   <p class="mt-2 font-mono text-xl font-semibold text-stone-950 dark:text-stone-50">{{ item.value }}</p>
@@ -379,7 +436,7 @@
               </div>
             </section>
 
-            <section>
+            <section v-if="drawerModel.market.showTokens">
               <h3 class="drawer-heading">{{ t('models.relatedGroups') }}</h3>
               <div class="mt-4 space-y-2">
                 <div
@@ -414,7 +471,7 @@
               </div>
             </section>
 
-            <section>
+            <section v-if="drawerModel.market.showTokens">
               <h3 class="drawer-heading">{{ t('models.contextLimits') }}</h3>
               <div class="mt-4 grid grid-cols-3 gap-3">
                 <div v-for="limit in contextLimitItems(drawerModel)" :key="limit.key" class="rounded-md bg-stone-100 p-3 dark:bg-stone-900">
@@ -448,6 +505,7 @@ import { useAppStore, useAuthStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { useTheme } from '@/composables/useTheme'
 import { dedupeModelsByModelId, matchMonitorsByModelId } from './modelMarketplaceMonitor'
+import { formatRequestPrice, marketplacePricing } from './modelMarketplacePricing'
 
 const { t } = useI18n()
 const props = withDefaults(defineProps<{
@@ -472,7 +530,8 @@ const loadingMore = ref(false)
 const models = ref<ModelCatalog[]>([])
 const vendors = ref<ModelVendor[]>([])
 const monitors = ref<UserMonitorView[]>([])
-const drawerModel = ref<ModelCatalog | null>(null)
+type MarketplaceModel = ModelCatalog & { market: ReturnType<typeof marketplacePricing> }
+const drawerModel = ref<MarketplaceModel | null>(null)
 const hasLoadedModels = ref(false)
 const vendorSearch = ref('')
 const page = ref(0)
@@ -539,8 +598,13 @@ const contextBands = computed(() => [
   { value: 'gte256k', label: t('models.contextBands.gte256k') },
 ])
 
+const marketplaceModels = computed(() => models.value.map(model => ({
+  ...model,
+  market: marketplacePricing(model.related_pricing?.entries || []),
+})))
+
 const filteredModels = computed(() => {
-  return models.value.filter((model) => {
+  return marketplaceModels.value.filter((model) => {
     if (filters.vendor_ids.length > 0 && (!model.vendor_id || !filters.vendor_ids.includes(String(model.vendor_id)))) {
       return false
     }
@@ -642,7 +706,7 @@ function setupLoadMoreObserver() {
   loadMoreObserver.observe(loadMoreSentinel.value)
 }
 
-function openDrawer(model: ModelCatalog) {
+function openDrawer(model: MarketplaceModel) {
   drawerModel.value = model
 }
 
@@ -695,27 +759,14 @@ function formatPricePerMillion(value: unknown) {
   })}`
 }
 
-function pricingItems(model: ModelCatalog) {
-  const pricing = representativePricing(model)
+function pricingItems(model: MarketplaceModel) {
+  const pricing = model.market.tokens[0]
   return [
     { key: 'input', label: t('models.inputPrice'), value: formatPricePerMillion(pricing?.input_price) },
     { key: 'output', label: t('models.outputPrice'), value: formatPricePerMillion(pricing?.output_price) },
     { key: 'cache-write', label: t('models.cacheWritePrice'), value: formatPricePerMillion(pricing?.cache_write_price) },
     { key: 'cache-read', label: t('models.cacheReadPrice'), value: formatPricePerMillion(pricing?.cache_read_price) },
   ]
-}
-
-function representativePricing(model: ModelCatalog): ModelPricingAssociationEntry | null {
-  const entries = model.related_pricing?.entries || []
-  return entries[0] || null
-}
-
-function pricingIntervals(model: ModelCatalog) {
-  return (model.related_pricing?.entries || []).flatMap(entry =>
-    (entry.intervals || []).map(interval => ({
-      ...interval,
-    }))
-  )
 }
 
 function minGroupRate(model: ModelCatalog) {
@@ -726,9 +777,9 @@ function minGroupRate(model: ModelCatalog) {
   return Math.min(...rates)
 }
 
-function aggregatedPricingIntervals(model: ModelCatalog) {
+function aggregatedPricingIntervals(model: MarketplaceModel) {
   const byKey = new Map<string, ModelPricingAssociationEntry['intervals'][number] & { key: string }>()
-  for (const tier of pricingIntervals(model)) {
+  for (const tier of model.market.tokens.flatMap(entry => entry.intervals || [])) {
     const key = [
       tier.min_tokens || 0,
       tier.max_tokens ?? 'max',
@@ -748,8 +799,9 @@ function aggregatedPricingIntervals(model: ModelCatalog) {
   })
 }
 
-function hasIntervalPricing(model: ModelCatalog) {
-  return model.related_pricing?.has_intervals === true || pricingIntervals(model).length > 0
+function hasIntervalPricing(model: MarketplaceModel) {
+  return model.related_pricing?.has_intervals === true || model.market.tokens.some(entry => entry.intervals?.length) ||
+    model.market.requests.some(table => table.rows.some(row => row.label))
 }
 
 function hasCapability(model: ModelCatalog, key: string) {
@@ -878,10 +930,14 @@ function formatRate(value: number) {
   return Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 4 })
 }
 
-function matchesPriceBand(model: ModelCatalog) {
+function matchesPriceBand(model: MarketplaceModel) {
   const band = filters.priceBand
   if (band === 'all') return true
-  const pricing = representativePricing(model)
+  if (model.market.requests.length) {
+    if (band === 'free' && model.market.startingPrice?.amount !== 0) return false
+    if (!model.market.tokens.length) return band === 'free'
+  }
+  const pricing = model.market.tokens[0]
   const input = pricePerMillion(pricing?.input_price) ?? 0
   const output = pricePerMillion(pricing?.output_price) ?? 0
   if (band === 'free') return input === 0 && output === 0

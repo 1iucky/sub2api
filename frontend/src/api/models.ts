@@ -33,6 +33,12 @@ export interface ModelPricingGroupSummary {
   name: string
   platform: string
   rate_multiplier: number
+  // Entry-specific prices before the effective public group rate is applied.
+  request_pricing?: {
+    rate_multiplier: number
+    per_request_price: number | null
+    intervals: Pick<ModelPricingAssociationInterval, 'tier_label' | 'per_request_price'>[]
+  }
 }
 
 export interface ModelPricingAssociationEntry {

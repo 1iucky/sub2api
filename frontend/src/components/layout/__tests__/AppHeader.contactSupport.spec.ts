@@ -34,6 +34,11 @@ describe('AppHeader contact support entry', () => {
     expect(componentSource).not.toContain('github.com/Wei-Shaw/sub2api')
     expect(componentSource).not.toContain("t('nav.github')")
   })
+
+  it('does not render contact support details inside the user dropdown', () => {
+    expect(componentSource).not.toContain('Contact Support (only show if configured)')
+    expect(componentSource).not.toContain("t('common.contactSupport') }}:</span>")
+  })
 })
 
 describe('AppHeader personalized controls', () => {

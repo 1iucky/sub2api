@@ -269,6 +269,11 @@ func (r *modelCatalogRepository) FindDeletedVendorByProviderKey(ctx context.Cont
 
 func (r *modelCatalogRepository) CountPricingAssociations(ctx context.Context, models []service.ModelCatalog) (map[int64]service.ModelCatalogPricingAssociation, error) {
 	result := make(map[int64]service.ModelCatalogPricingAssociation, len(models))
+	type groupLookup struct {
+		channelID   int64
+		withPricing bool
+	}
+	groupsByChannel := make(map[groupLookup][]*service.Group)
 	for _, model := range models {
 		rows, err := r.db.QueryContext(ctx, `
 			SELECT cmp.id, cmp.channel_id, c.name, cmp.platform, cmp.models, cmp.billing_mode,
@@ -317,17 +322,23 @@ func (r *modelCatalogRepository) CountPricingAssociations(ctx context.Context, m
 			if len(intervals) > 0 {
 				assoc.HasIntervals = true
 			}
-			groups, err := r.listCatalogPricingGroups(ctx, entry.ChannelID)
-			if err != nil {
-				_ = rows.Close()
-				return nil, err
+			key := groupLookup{entry.ChannelID, entry.UsesRequestPricing()}
+			groups, ok := groupsByChannel[key]
+			if !ok {
+				groups, err = r.listCatalogPricingGroups(ctx, key.channelID, key.withPricing)
+				if err != nil {
+					_ = rows.Close()
+					return nil, err
+				}
+				groupsByChannel[key] = groups
 			}
-			entry.Groups = groups
-			for _, group := range groups {
+			entry.SetCatalogGroups(model.NormalizedModelID, groups)
+			for _, group := range entry.Groups {
 				if _, ok := groupSeen[group.ID]; ok {
 					continue
 				}
 				groupSeen[group.ID] = struct{}{}
+				group.RequestPricing = nil // Request quotes belong to an entry, never the group union.
 				assoc.Groups = append(assoc.Groups, group)
 			}
 			if _, ok := channelSeen[entry.ChannelName]; !ok {
@@ -386,26 +397,40 @@ func (r *modelCatalogRepository) listCatalogPricingIntervals(ctx context.Context
 	return out, nil
 }
 
-func (r *modelCatalogRepository) listCatalogPricingGroups(ctx context.Context, channelID int64) ([]service.ModelCatalogPricingGroupSummary, error) {
+func (r *modelCatalogRepository) listCatalogPricingGroups(ctx context.Context, channelID int64, withPricing bool) ([]*service.Group, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT g.id, g.name, g.platform, g.rate_multiplier
+		SELECT g.id, g.name, g.platform, g.rate_multiplier, g.allow_image_generation,
+		       g.image_rate_independent, g.image_rate_multiplier,
+		       g.image_price_1k, g.image_price_2k, g.image_price_4k,
+		       CASE WHEN $2 THEN g.model_pricing END
 		FROM channel_groups cg
 		JOIN groups g ON g.id = cg.group_id
 		WHERE cg.channel_id = $1
 		  AND g.status = 'active'
 		  AND g.is_exclusive = FALSE
-		ORDER BY g.sort_order ASC, g.name ASC`, channelID)
+		  AND g.deleted_at IS NULL
+		ORDER BY g.sort_order ASC, g.name ASC`, channelID, withPricing)
 	if err != nil {
 		return nil, fmt.Errorf("list pricing groups: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := []service.ModelCatalogPricingGroupSummary{}
+	var out []*service.Group
 	for rows.Next() {
-		var group service.ModelCatalogPricingGroupSummary
-		if err := rows.Scan(&group.ID, &group.Name, &group.Platform, &group.RateMultiplier); err != nil {
+		var group service.Group
+		var modelPricing []byte
+		if err := rows.Scan(
+			&group.ID, &group.Name, &group.Platform, &group.RateMultiplier, &group.AllowImageGeneration,
+			&group.ImageRateIndependent, &group.ImageRateMultiplier,
+			&group.ImagePrice1K, &group.ImagePrice2K, &group.ImagePrice4K, &modelPricing,
+		); err != nil {
 			return nil, fmt.Errorf("scan pricing group: %w", err)
 		}
-		out = append(out, group)
+		if len(modelPricing) > 0 {
+			if err := json.Unmarshal(modelPricing, &group.ModelPricing); err != nil {
+				group.ModelPricing = nil // Same fallback to channel pricing as group hydration.
+			}
+		}
+		out = append(out, &group)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate pricing groups: %w", err)

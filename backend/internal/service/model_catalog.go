@@ -101,10 +101,11 @@ type ModelCatalogPriceRange struct {
 }
 
 type ModelCatalogPricingGroupSummary struct {
-	ID             int64   `json:"id"`
-	Name           string  `json:"name"`
-	Platform       string  `json:"platform"`
-	RateMultiplier float64 `json:"rate_multiplier"`
+	ID             int64                       `json:"id"`
+	Name           string                      `json:"name"`
+	Platform       string                      `json:"platform"`
+	RateMultiplier float64                     `json:"rate_multiplier"`
+	RequestPricing *ModelCatalogRequestPricing `json:"request_pricing,omitempty"`
 }
 
 // ModelCatalogGroupAssociation is the public-safe group metadata attached to a model.

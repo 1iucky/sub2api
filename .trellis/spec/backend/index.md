@@ -20,6 +20,7 @@ This directory contains guidelines for backend development. Fill in each file wi
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | To fill |
 | [Logging Guidelines](./logging-guidelines.md) | Structured logging, log levels | To fill |
 | [OAuth Web Search History](./openai-web-search-history.md) | Responses history tool declaration and compaction compatibility | Documented |
+| [Model Marketplace Quotes](./model-marketplace-quotes.md) | Public per-call group pricing and tier fallbacks | Documented |
 
 ---
 
