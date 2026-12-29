@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/index.md","reason":"Catalog read-path conventions."}
+{"file":".trellis/spec/frontend/index.md","reason":"Marketplace UI conventions."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Keep the public quote contract aligned."}
+{"file":".trellis/tasks/12-14-marketplace-image-tier-pricing/research/billing.md","reason":"Price precedence and public billing boundaries."}
